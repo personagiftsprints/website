@@ -7,6 +7,7 @@ import Lottie from "lottie-react"
 import orderAnimation from "@/assets/order.json"
 import { verifyPayment } from "@/services/payment.service"
 import { getOrderBySessionId, getOrderById } from "@/services/order.service"
+import { clearPurchasedItems } from "@/lib/pending-checkout"
 
 export default function SuccessClient() {
   const searchParams = useSearchParams()
@@ -20,7 +21,6 @@ export default function SuccessClient() {
 
   useEffect(() => {
     setIsLoggedIn(!!localStorage.getItem("auth"))
-    localStorage.removeItem("cart")
 
     if (!sessionId && !orderIdParam) {
       setLoading(false)
@@ -29,9 +29,12 @@ export default function SuccessClient() {
 
     const loadOrder = async () => {
       try {
+        let paid = false
+
         if (sessionId) {
           console.log("🚀 Verifying payment for session:", sessionId);
-          await verifyPayment(sessionId).catch(e => console.error("Verify failed but continuing:", e));
+          const result = await verifyPayment(sessionId).catch(e => console.error("Verify failed but continuing:", e));
+          paid = result?.status === "paid"
         }
 
         let orderData = null
@@ -54,7 +57,10 @@ export default function SuccessClient() {
         }
 
         setOrder(orderData)
-        localStorage.removeItem("cart")
+
+        if (sessionId && (paid || orderData?.payment?.status === "paid")) {
+          clearPurchasedItems(sessionId)
+        }
       } catch (err) {
         console.error("Success Page Error:", err);
         setOrder(null)
