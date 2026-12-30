@@ -414,13 +414,16 @@ router.get("/verify-payment/:sessionId", async (req, res) => {
         return res.status(404).json({ success: false, message: "Order not found" });
       }
 
-      // Update order to PAID
-      console.log(`✅ Session verified as PAID. Updating order ${order.orderNumber}`);
-      order.orderStatus = "paid";
-      order.payment.status = "paid";
-      order.payment.paymentId = session.payment_intent || order.payment.paymentId || sessionId;
-      order.payment.paidAt = order.payment.paidAt || new Date();
-      await order.save();
+      // Update order to PAID. Skip if already recorded, so that a later check
+      // cannot move a processing or delivered order back to "paid".
+      if (order.payment.status !== "paid" || order.orderStatus === "created") {
+        console.log(`✅ Session verified as PAID. Updating order ${order.orderNumber}`);
+        order.orderStatus = "paid";
+        order.payment.status = "paid";
+        order.payment.paymentId = session.payment_intent || order.payment.paymentId || sessionId;
+        order.payment.paidAt = order.payment.paidAt || new Date();
+        await order.save();
+      }
 
       // Trigger both customer and admin emails
       await sendPaidOrderEmails(order, session);

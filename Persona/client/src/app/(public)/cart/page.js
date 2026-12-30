@@ -48,6 +48,15 @@ export default function CartClient() {
     }
   }, [])
 
+  // Reload when paid items are removed from the cart
+  useEffect(() => {
+    const syncCart = () =>
+      setItems(JSON.parse(localStorage.getItem("cart") || "[]"))
+
+    window.addEventListener("cart-updated", syncCart)
+    return () => window.removeEventListener("cart-updated", syncCart)
+  }, [])
+
   // Function to fetch product prices
   const fetchProductPrices = async (cartItems) => {
     try {

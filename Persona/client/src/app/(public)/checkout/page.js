@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { applyCoupon } from "@/services/checkout.service";
 import { createCheckoutSession } from "@/services/payment.service";
+import { savePendingCheckout } from "@/lib/pending-checkout";
 import { getProductById } from "@/services/product.service";
 import LottieAnimation from "@/components/ui/LottieAnimation";
 import appliedAnimation from "@/assets/applied.json";
@@ -298,6 +299,15 @@ const HAMPERS = [
     fetchShippingSettings();
   }, []);
 
+  // Reload when paid items are removed from the cart
+  useEffect(() => {
+    const syncCart = () =>
+      setItems(JSON.parse(localStorage.getItem("cart") || "[]"))
+
+    window.addEventListener("cart-updated", syncCart)
+    return () => window.removeEventListener("cart-updated", syncCart)
+  }, [])
+
   const fetchShippingSettings = async () => {
     try {
       const res = await getPublicSettings();
@@ -553,6 +563,7 @@ const handlePlaceOrder = async () => {
       throw new Error("Stripe URL missing")
     }
 
+    savePendingCheckout(data.sessionId, cart)
     window.open(data.url, "_self")
 
   } catch (err) {
